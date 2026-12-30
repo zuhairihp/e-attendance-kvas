@@ -1,2 +1,2 @@
 // Tampal URL /exec Apps Script di sini supaya semua telefon bersambung terus.
-window.KVAS_API='https://script.google.com/macros/s/AKfycbxTADDqoGlOlgTFj2vq5XJTEXaaEg6GR5BGd2nx8tYeJExFzawdIwihMn4kjKbEnzICAA/exec';
+window.KVAS_API='https://script.google.com/macros/s/AKfycbw-hV3t-fuOgphkovIx04uxcoo3wCdb9AifY2gAnyjjgNr7-WX-VcXSVGbffoXuroA/exec';
