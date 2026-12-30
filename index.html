@@ -348,7 +348,7 @@ nav:has(#navMore[hidden]) .extra{display:none}
 <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 </svg>
-<header class="topbar"><div class="brand"><div class="mark"><svg class="i"><use href="#i-qr"/></svg></div><div><h1>e-ATTENDANCE KVAS</h1><small>Kolej Vokasional Alor Setar · V2.11</small></div></div><div id="userInfo" hidden><small id="userLabel"></small><button class="small" id="logout">Keluar</button></div></header>
+<header class="topbar"><div class="brand"><div class="mark"><svg class="i"><use href="#i-qr"/></svg></div><div><h1>e-ATTENDANCE KVAS</h1><small>Kolej Vokasional Alor Setar · V2.12</small></div></div><div id="userInfo" hidden><small id="userLabel"></small><button class="small" id="logout">Keluar</button></div></header>
 <main>
 <div id="loginPanel" class="login"><div class="card"><div class="mark"><svg class="i" style="width:26px;height:26px"><use href="#i-qr"/></svg></div><h2>Portal pensyarah</h2><p class="muted">Log masuk untuk mengurus kehadiran pelajar.</p><form id="loginForm"><div class="field"><label for="username">ID pengguna</label><input id="username" required autocomplete="username" autocapitalize="characters" placeholder="ADMIN"></div><div class="field"><label for="password">Kata laluan</label><input id="password" type="password" required autocomplete="current-password"></div><button class="gold">Log masuk</button></form><div id="loginMsg" role="status"></div><div id="appSetup" hidden style="margin-top:22px"><form id="appSetupForm" style="margin:0"><div class="field"><label for="appUrl">Pautan sistem (/exec)</label><input id="appUrl" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></div><p class="muted">Dapatkan pautan ini daripada pentadbir sistem.</p><p id="appSetupMsg" class="low" role="status"></p><button class="gold">Sambung</button></form></div><button id="appInstall" type="button" class="secondary" hidden style="width:100%;margin-top:12px"><svg class="i"><use href="#i-down"/></svg>Pasang aplikasi</button></div></div>
 
@@ -622,7 +622,39 @@ function reportStats(id,r){const n=r.counts;stats(id,[['Jumlah',r.total],['Hadir
 function clearResult(){ready=true;$('result').className='';$('result').textContent='Menunggu imbasan.';}
 async function scan(q){if(scanning||!ready)return;const session=val('scanSession');if(!session){msg('globalMsg','Pilih sesi dahulu.','error');return;}scanning=true;ready=false;$('scanSession').disabled=true;const gen=generation;try{const r=await rpc('scan',{session,qr:q});if(gen!==generation)return;$('result').className=r.ok?'success':'error';$('result').replaceChildren();const h=document.createElement('h3');h.textContent=r.message;$('result').append(h);if(r.ok){const n=document.createElement('p');n.textContent=r.student.name+' · '+r.student.id+' · '+r.student.className;$('result').append(n);if(r.photo){const img=document.createElement('img');img.src=r.photo;img.alt='Foto pelajar';$('result').append(img);}else{const t=document.createElement('p');t.className='muted';t.textContent='Tiada foto tersedia — semak kad fizikal.';$('result').append(t);}const t=document.createElement('p');t.textContent=r.time;$('result').append(t);}if(r.ok){reportStats('stationStats',r);dashAt=0;}if(matchMedia('(max-width:1100px)').matches)$('resultCard').scrollIntoView({block:'start'});}catch(e){if(gen===generation){$('result').className='error';$('result').textContent=e.message;}}finally{scanning=false;$('scanSession').disabled=false;}}
 async function stopCamera(){if(scanner&&cameraRunning){try{await scanner.stop();}catch(e){}cameraRunning=false;}if(scanner){try{scanner.clear();}catch(e){}scanner=null;}$('cameraMsg').textContent='';}
-async function startCamera(){if(!val('scanSession'))throw Error('Pilih sesi dahulu.');if(!window.Html5Qrcode)throw Error('Pustaka pengimbas tidak dapat dimuat. Gunakan USB atau kod QR.');await stopCamera();scanner=new Html5Qrcode('reader');await scanner.start({facingMode:'environment'},{fps:8,qrbox:{width:220,height:220}},q=>{if(ready&&!scanning)scan(q);},()=>{});cameraRunning=true;$('cameraMsg').textContent='Kamera aktif. Tekan Pelajar seterusnya selepas menyemak identiti.';}
+// Pustaka pengimbas memulangkan ralat sebagai teks, bukan objek Error.
+function cameraError(e){
+  const raw=String(e?.message||e?.name||e||''),ua=navigator.userAgent,installed=matchMedia('(display-mode: standalone)').matches;
+  const framed=(()=>{try{return window.top!==window.self;}catch(x){return true;}})();
+  let why;
+  if(/; wv\)|FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\//i.test(ua))why='Pautan ini dibuka di dalam aplikasi lain. Tekan menu dan pilih "Buka dalam Chrome", kemudian cuba semula.';
+  else if(framed)why='Halaman Google Apps Script menyekat kamera. Gunakan aplikasi e-Attendance'+(cfg().scannerURL?' atau butang Stesen tab baharu.':'.');
+  else if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)why='Pelayar ini tidak menyokong kamera. Buka halaman ini dalam Chrome terkini.';
+  else if(/NotAllowed|Permission|denied/i.test(raw))why='Kebenaran kamera ditolak.\n'+(/iPhone|iPad/i.test(ua)?'Pada iPhone: Settings > Apps > Safari > Camera > Allow (atau Settings > Chrome > Camera jika guna Chrome). Kemudian buka semula halaman ini.':(installed?'Tekan lama ikon e-Attendance > Maklumat aplikasi > Kebenaran > Kamera > Benarkan.':'Tekan ikon di kiri alamat laman > Kebenaran > Kamera > Benarkan.')+'\nPastikan juga Chrome dibenarkan: Tetapan telefon > Aplikasi > Chrome > Kebenaran > Kamera. Kemudian buka semula halaman ini.');
+  else if(/NotReadable|TrackStart|in use|Could not start/i.test(raw))why='Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi kamera, WhatsApp atau panggilan video, kemudian cuba semula.';
+  else if(/NotFound|DevicesNotFound|no camera/i.test(raw))why='Tiada kamera dikesan pada peranti ini.';
+  else why='Sebab: '+(raw||'tidak diketahui')+'.';
+  return 'Kamera tidak dapat dibuka. '+why+'\nSementara itu, gunakan Gambar QR di bahagian Cara lain mengimbas.';
+}
+async function startCamera(){
+  if(!val('scanSession'))throw Error('Pilih sesi dahulu.');
+  if(!window.Html5Qrcode)throw Error('Pustaka pengimbas tidak dapat dimuat. Semak sambungan internet dan buka semula halaman.');
+  await stopCamera();$('cameraMsg').textContent='Membuka kamera…';$('startCamera').disabled=true;
+  const open=async source=>{scanner=new Html5Qrcode('reader');await scanner.start(source,{fps:8,qrbox:(w,h)=>{const n=Math.max(120,Math.floor(Math.min(w,h)*.72));return {width:n,height:n};}},q=>{if(ready&&!scanning)scan(q);},()=>{});};
+  try{
+    try{await open({facingMode:'environment'});}
+    catch(first){
+      if(/NotAllowed|Permission|denied/i.test(String(first?.message||first)))throw first;
+      // Sesetengah telefon menolak permintaan kamera belakang; cuba kamera lain satu demi satu.
+      let list=[];try{list=await Html5Qrcode.getCameras();}catch(e){throw first;}
+      const back=c=>/back|rear|environment|belakang/i.test(c.label)?0:1;let ok=false;
+      for(const c of [...list].sort((a,b)=>back(a)-back(b))){try{await stopCamera();await open(c.id);ok=true;break;}catch(e){}}
+      if(!ok)throw first;
+    }
+    cameraRunning=true;$('cameraMsg').textContent='Kamera aktif. Tekan Pelajar seterusnya selepas menyemak identiti.';
+  }catch(e){await stopCamera();const err=Error(cameraError(e));throw err;}
+  finally{$('startCamera').disabled=false;}
+}
 function loadReport(){return (async()=>{
   const id=val('reportSession');if(!id)throw Error('Pilih sesi dahulu.');
   const r=await rpc('report',{session:id});if(id!==val('reportSession'))return;currentReport=r;
@@ -798,7 +830,7 @@ submit('deleteSessionForm',async()=>{
 });
 submit('hoursForm',async()=>{await rpc('sessionHours',{session:hoursTarget,durationHours:val('editDurationHours'),reason:val('hoursReason')});$('hoursDialog').close();await refresh();clearReport();clearSummary();msg('globalMsg','Tempoh jam kelas dikemas kini.','success');});
 $('cancelHours').onclick=()=>$('hoursDialog').close();
-$('logout').onclick=logOut;$('refresh').onclick=()=>refresh().then(loadDash).catch(error);$('sessionProgram').onchange=()=>{fillClasses();fillCourses();};$('newCourse').onclick=newCourse;$('courseProgram').onchange=newCourse;$('programSlot').onchange=fillProgram;$('studentSearch').oninput=renderStudents;$('newStudent').onclick=newStudent;$('startCamera').onclick=()=>startCamera().catch(e=>{msg('globalMsg','Kamera tidak tersedia: '+e.message+' '+(cfg().scannerURL?'Gunakan Stesen tab baharu, gambar QR atau pengimbas USB.':'Gunakan gambar QR atau pengimbas USB.'),'error');});$('stopCamera').onclick=()=>stopCamera();$('nextScan').onclick=()=>{if(!scanning)clearResult();};$('scanSession').onchange=()=>{generation++;clearResult();scanInfo();stationCounts().catch(error);};
+$('logout').onclick=logOut;$('refresh').onclick=()=>refresh().then(loadDash).catch(error);$('sessionProgram').onchange=()=>{fillClasses();fillCourses();};$('newCourse').onclick=newCourse;$('courseProgram').onchange=newCourse;$('programSlot').onchange=fillProgram;$('studentSearch').oninput=renderStudents;$('newStudent').onclick=newStudent;$('startCamera').onclick=()=>startCamera().catch(error);$('stopCamera').onclick=()=>stopCamera();$('nextScan').onclick=()=>{if(!scanning)clearResult();};$('scanSession').onchange=()=>{generation++;clearResult();scanInfo();stationCounts().catch(error);};
 $('qrFile').onchange=async()=>{try{const file=$('qrFile').files[0];if(!file)return;if(!ready||scanning)throw Error('Tekan Pelajar seterusnya dahulu.');if(!val('scanSession'))throw Error('Pilih sesi dahulu.');if(!window.Html5Qrcode)throw Error('Pustaka QR tidak tersedia.');await stopCamera();scanner=new Html5Qrcode('reader');const q=await scanner.scanFile(file,true);await scan(q);}catch(e){error(e);}finally{$('qrFile').value='';}};
 $('loadReport').onclick=()=>loadReport().catch(error);$('reportSession').onchange=clearReport;
 $('reportProgram').onchange=()=>{fillReportFilters();clearReport();};$('reportClass').onchange=()=>{fillReportCourses();clearReport();};$('reportCourse').onchange=()=>{fillReportSessions();clearReport();};
